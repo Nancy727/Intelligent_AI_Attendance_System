@@ -2,41 +2,29 @@ import streamlit as st
 
 
 HOME_BACKGROUND = "linear-gradient(180deg, #f6f8ff 0%, #eef4ff 42%, #f9fbff 100%)"
-DASHBOARD_BACKGROUND = "radial-gradient(circle at top left, rgba(30, 64, 175, 0.10), transparent 34%), linear-gradient(180deg, #f8fafc 0%, #eef4ff 100%)"
+DASHBOARD_BACKGROUND = (
+    "radial-gradient(circle at top left, rgba(30, 64, 175, 0.10), transparent 34%), "
+    "linear-gradient(180deg, #f8fafc 0%, #eef4ff 100%)"
+)
 
 
 def style_background_home():
+    st.markdown(
+        "<style>.stApp { background: " + HOME_BACKGROUND + " !important; }</style>",
+        unsafe_allow_html=True,
+    )
 
-    st.markdown("""
-        <style>
-                .stApp {
-                    background: %s !important;
-                }
-        </style>  
-
-                """
-            % HOME_BACKGROUND, unsafe_allow_html=True)
-    
 
 def style_background_dashboard():
+    st.markdown(
+        "<style>.stApp { background: " + DASHBOARD_BACKGROUND + " !important; }</style>",
+        unsafe_allow_html=True,
+    )
 
-    st.markdown("""
-        <style>
-
-                .stApp {
-                    background: %s !important;
-                }
-
-        </style>  
-
-                """
-            % DASHBOARD_BACKGROUND, unsafe_allow_html=True)
-    
-
-    
 
 def style_base_layout():
-    st.markdown("""
+    st.markdown(
+        """
         <style>
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
@@ -57,8 +45,12 @@ def style_base_layout():
                 --academic-glow: 0 0 0 1px rgba(255, 255, 255, 0.52) inset;
             }
 
-            #MainMenu, footer, header {
+            #MainMenu, footer, [data-testid="stToolbar"] {
                 visibility: hidden;
+            }
+
+            [data-testid="stHeader"] {
+                background: transparent;
             }
 
             html, body, .stApp {
@@ -69,17 +61,46 @@ def style_base_layout():
             .block-container {
                 padding-top: 1.5rem !important;
                 padding-bottom: 2rem !important;
-                max-width: 1200px !important;
+                max-width: 1240px !important;
             }
 
             h1, h2, h3, h4, h5, h6, p, span, label, button, input, textarea, li, div {
                 font-family: 'Plus Jakarta Sans', sans-serif !important;
             }
 
+            /* Keep Streamlit's Material icon font for icon spans. */
+            [data-testid="stIconMaterial"],
+            .material-symbols-rounded,
+            [class*="material-symbols"] {
+                font-family: 'Material Symbols Rounded' !important;
+            }
+
             h1, h2, h3 {
                 letter-spacing: -0.03em;
             }
 
+            /* Sidebar */
+            [data-testid="stSidebar"] {
+                background: linear-gradient(180deg, #ffffff 0%, #f3f7ff 100%);
+                border-right: 1px solid var(--academic-border);
+            }
+
+            [data-testid="stSidebar"] .block-container {
+                padding-top: 1.25rem !important;
+            }
+
+            .sidebar-brand {
+                font-size: 1.45rem;
+                font-weight: 800;
+                letter-spacing: -0.03em;
+                background: linear-gradient(135deg, #1e40af, #0ea5e9);
+                -webkit-background-clip: text;
+                background-clip: text;
+                -webkit-text-fill-color: transparent;
+                line-height: 1.2;
+            }
+
+            /* Cards */
             .academic-card,
             div[data-testid="stVerticalBlockBorderWrapper"],
             div[data-testid="stForm"],
@@ -113,7 +134,6 @@ def style_base_layout():
 
             .academic-card:hover,
             div[data-testid="stVerticalBlockBorderWrapper"]:hover {
-                transform: translateY(-3px);
                 box-shadow: var(--academic-shadow-hover) !important;
                 border-color: rgba(30, 64, 175, 0.22) !important;
             }
@@ -140,6 +160,7 @@ def style_base_layout():
                 color: var(--academic-muted);
             }
 
+            /* Metrics */
             div[data-testid="stMetric"] {
                 background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.72));
                 border: 1px solid var(--academic-border);
@@ -150,6 +171,12 @@ def style_base_layout():
                 -webkit-backdrop-filter: blur(14px);
             }
 
+            div[data-testid="stMetricValue"] {
+                font-weight: 800;
+                letter-spacing: -0.02em;
+            }
+
+            /* Buttons */
             div[data-testid="stButton"] > button {
                 display: inline-flex !important;
                 align-items: center !important;
@@ -192,7 +219,7 @@ def style_base_layout():
             }
 
             div[data-testid="stButton"] > button:hover {
-                transform: translateY(-2px);
+                transform: translateY(-1px);
                 box-shadow: 0 18px 30px rgba(15, 23, 42, 0.12);
             }
 
@@ -222,6 +249,7 @@ def style_base_layout():
                 border-color: rgba(15, 23, 42, 0.12) !important;
             }
 
+            /* Inputs */
             div[data-baseweb="input"],
             div[data-baseweb="select"],
             div[data-baseweb="textarea"] {
@@ -236,12 +264,25 @@ def style_base_layout():
                 border-color: var(--academic-border) !important;
             }
 
+            /* Alerts, expanders, tables */
+            div[data-testid="stAlert"] {
+                border-radius: var(--academic-radius-sm) !important;
+                border: 1px solid var(--academic-border) !important;
+            }
+
+            div[data-testid="stExpander"] {
+                background: rgba(255, 255, 255, 0.72) !important;
+                border: 1px solid var(--academic-border) !important;
+            }
+
             div[data-testid="stDataFrame"] {
                 border-radius: var(--academic-radius);
                 overflow: hidden;
                 box-shadow: var(--academic-shadow);
+                background: #ffffff;
             }
 
+            /* Skeleton loaders */
             .ui-skeleton {
                 position: relative;
                 overflow: hidden;
@@ -258,25 +299,14 @@ def style_base_layout():
                 animation: skeleton-shimmer 1.4s infinite;
             }
 
-            .ui-skeleton-block {
-                border-radius: 16px;
-            }
-
-            .ui-skeleton-line {
-                height: 0.9rem;
-            }
-
-            .ui-skeleton-chip {
-                height: 1.4rem;
-                width: 5.5rem;
-            }
+            .ui-skeleton-block { border-radius: 16px; }
+            .ui-skeleton-line { height: 0.9rem; }
+            .ui-skeleton-chip { height: 1.4rem; width: 5.5rem; }
 
             @keyframes skeleton-shimmer {
-                100% {
-                    transform: translateX(100%);
-                }
+                100% { transform: translateX(100%); }
             }
-        </style>  
-
-                """
-            ,unsafe_allow_html=True)
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )

@@ -2,6 +2,7 @@
 .gitignore
 .vscode/
 .idea/
+.freebuff/
 
 # Local Python environments and interpreter byproducts
 .venv/
@@ -15,8 +16,7 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
-# Local secrets and environment files. The image should receive secrets at
-# runtime, not bake them into the build context.
+# Local secrets and environment files. The image receives secrets at runtime.
 .env
 .env.*
 .streamlit/secrets.toml
@@ -24,12 +24,15 @@ __pycache__/
 # Deployment and repo-only files that do not belong in the runtime image.
 Dockerfile
 docker-compose.yml
+render.yaml
 k8s/
+tests/
+requirements-dev.txt
 README.md
 README.deploy.md
 supabase_schema.sql
 
-# Exclude mutable data, caches, and generated artifacts from the image.
+# Mutable data, caches, and generated artifacts
 build/
 dist/
 *.egg-info/

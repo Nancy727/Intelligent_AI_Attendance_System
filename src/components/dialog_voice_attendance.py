@@ -1,71 +1,94 @@
+import pandas as pd
 import streamlit as st
 
+from src.components.dialog_attendance_results import show_attendance_result
+from src.database.db import DatabaseError, get_enrolled_students, utc_now_iso
 from src.pipelines.voice_pipeline import process_bulk_audio
 
-from src.database.config import supabase
 
-import pandas as pd
+@st.dialog("Voice Attendance")
+def voice_attendance_dialog(selected_subject_id, subject_name=None):
+    st.write("Record the class saying 'I am present'. The AI will match voices to enrolled students.")
+    st.caption(
+        "Allow microphone access in your browser when asked. Use a quiet room and ask "
+        "students to speak clearly, one at a time."
+    )
 
+    if st.session_state.get("voice_attendance_subject") != selected_subject_id:
+        st.session_state.pop("voice_attendance_results", None)
+        st.session_state["voice_attendance_subject"] = selected_subject_id
 
-from src.components.dialog_attendance_results import show_attendance_result
-from datetime import datetime
-@st.dialog('Voice Attendance')
-def voice_attendance_dialog(selected_subject_id):
-    st.write('Record audio of students saying I am present. Then AI will recognize the students')
+    audio_data = st.audio_input("Record classroom audio", key="voice_attendance_audio")
 
-
-    audio_data = None
-
-    audio_data = st.audio_input("Record classroom audio")
-
-    if st.button('Analyze Audio', width='stretch', type='primary'):
-        with st.spinner('Prcessing Audio data'):
-            enrolled_res = supabase.table('subject_students').select("*, students(*)").eq('subject_id',selected_subject_id ).execute()
-            enrolled_students = enrolled_res.data
+    if st.button(
+        "Analyze Audio",
+        width="stretch",
+        type="primary",
+        key="voice_analyze",
+        disabled=audio_data is None,
+    ):
+        with st.spinner("Processing audio..."):
+            try:
+                enrolled_students = get_enrolled_students(selected_subject_id)
+            except DatabaseError:
+                st.error("Could not load enrolled students. Please try again.")
+                return
 
             if not enrolled_students:
-                st.warning('No students enrolled in this course')
+                st.warning("No students are enrolled in this subject.")
                 return
+
             candidates_dict = {
-                s['students']['student_id'] : s['students']['voice_embedding'] 
-                for s in enrolled_students if s['students'].get('voice_embedding')
+                int(node["students"]["student_id"]): node["students"].get("voice_embedding")
+                for node in enrolled_students
+                if node["students"].get("voice_embedding")
             }
-
             if not candidates_dict:
-                st.error('No enrolled students have voice profiles registerd')
+                st.error(
+                    "No enrolled students have a voice profile. Ask students to enroll "
+                    "with a voice sample."
+                )
                 return
-            
-            audio_bytes = audio_data.read()
 
-            detected_scores = process_bulk_audio(audio_bytes, candidates_dict)
+            detected_scores = process_bulk_audio(audio_data.getvalue(), candidates_dict)
+            if not detected_scores:
+                st.warning(
+                    "No enrolled voice was recognized. Check the recording volume, "
+                    "reduce background noise, and try again."
+                )
 
-            results, attendance_to_log  = [], []
-
-            current_timestamp = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
-
+            results, attendance_to_log = [], []
+            current_timestamp = utc_now_iso()
 
             for node in enrolled_students:
-                student = node['students']
-                score  = detected_scores.get(student['student_id'], 0.0)
-                is_present= bool(score>0)
+                student = node["students"]
+                score = float(detected_scores.get(int(student["student_id"]), 0.0))
+                is_present = score > 0
 
-                results.append({
-                    "Name": student['name'],
-                    "ID": student['student_id'],
-                    "Source": score if is_present else "-",
-                    "Status": "✅ Present" if is_present else "❌ Absent"
-                })
+                results.append(
+                    {
+                        "Name": student["name"],
+                        "ID": student["student_id"],
+                        "Match Score": f"{score:.2f}" if is_present else "-",
+                        "Status": "✅ Present" if is_present else "❌ Absent",
+                    }
+                )
+                attendance_to_log.append(
+                    {
+                        "student_id": student["student_id"],
+                        "subject_id": selected_subject_id,
+                        "recorded_at": current_timestamp,
+                        "is_present": bool(is_present),
+                    }
+                )
 
-                attendance_to_log.append({
-                    'student_id': student['student_id'],
-                    'subject_id': selected_subject_id,
-                    'recorded_at': current_timestamp,
-                    'is_present': bool(is_present)
-                })
-            st.session_state.voice_attendance_results = (pd.DataFrame(results), attendance_to_log)
+            st.session_state["voice_attendance_results"] = (
+                pd.DataFrame(results),
+                attendance_to_log,
+            )
 
-    if st.session_state.get('voice_attendance_results'):
+    stored = st.session_state.get("voice_attendance_results")
+    if stored and st.session_state.get("voice_attendance_subject") == selected_subject_id:
         st.divider()
-        df_results, logs = st.session_state.voice_attendance_results
-        show_attendance_result(df_results, logs)
-
+        df_results, logs = stored
+        show_attendance_result(df_results, logs, subject_name)

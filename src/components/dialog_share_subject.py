@@ -1,32 +1,52 @@
-import streamlit as st
+import io
+import os
+from urllib.parse import quote
 
 import segno
-import io
+import streamlit as st
+
+
+def _app_base_url() -> str:
+    """Resolve the public base URL for join links.
+
+    Priority: APP_URL env var -> current request host -> localhost fallback.
+    """
+    configured = (os.getenv("APP_URL") or os.getenv("APP_BASE_URL") or "").strip()
+    if configured:
+        return configured.rstrip("/")
+
+    try:
+        headers = st.context.headers
+        host = headers.get("host") or headers.get("Host")
+        proto = headers.get("x-forwarded-proto") or headers.get("X-Forwarded-Proto") or "https"
+        if host:
+            return f"{proto.split(',')[0].strip()}://{host}"
+    except Exception:
+        pass
+
+    return "http://localhost:8501"
 
 
 @st.dialog("Share Class Link")
 def share_subject_dialog(subject_name, subject_code):
-    app_domain = "https://intelligentaiattendancesystem-2z9u2kzesapc3mfq9rw7p3.streamlit.app"
-    join_url = f"{app_domain}/?join-code={subject_code}"
+    app_domain = _app_base_url()
+    join_url = f"{app_domain}/?join-code={quote(str(subject_code))}"
 
     st.header("Scan to Join")
+    st.caption(f"Students who scan this code join **{subject_name}** after FaceID login.")
 
     qr = segno.make(join_url)
-
     out = io.BytesIO()
-
-    qr.save(out, kind='png', scale=10, border=1)
+    qr.save(out, kind="png", scale=10, border=1)
 
     col1, col2 = st.columns(2)
 
     with col1:
-        st.markdown('### Copy Link')
+        st.markdown("### Copy Link")
         st.code(join_url, language="text")
         st.code(subject_code, language="text")
-        st.info('Copy this link to share on Whatsapp or Email')
+        st.info("Copy this link or share it on WhatsApp or email.")
 
     with col2:
-        st.markdown('### Scan to Join')
-        st.image(out.getvalue(), caption='QRCODE for class joining')
-
-        
+        st.markdown("### Scan to Join")
+        st.image(out.getvalue(), caption="QR code for class joining")
