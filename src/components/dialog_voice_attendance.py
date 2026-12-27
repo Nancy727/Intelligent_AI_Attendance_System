@@ -3,7 +3,6 @@ import streamlit as st
 
 from src.components.dialog_attendance_results import show_attendance_result
 from src.database.db import DatabaseError, get_enrolled_students, utc_now_iso
-from src.pipelines.voice_pipeline import process_bulk_audio
 
 
 @st.dialog("Voice Attendance")
@@ -49,6 +48,9 @@ def voice_attendance_dialog(selected_subject_id, subject_name=None):
                     "with a voice sample."
                 )
                 return
+
+            # Heavy ML libraries (librosa, torch) load only when needed.
+            from src.pipelines.voice_pipeline import process_bulk_audio
 
             detected_scores = process_bulk_audio(audio_data.getvalue(), candidates_dict)
             if not detected_scores:

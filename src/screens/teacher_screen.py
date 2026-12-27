@@ -26,7 +26,6 @@ from src.database.db import (
     teacher_login,
     utc_now_iso,
 )
-from src.pipelines.face_pipeline import predict_attendance
 from src.ui.base_layout import style_background_dashboard, style_base_layout
 
 logger = logging.getLogger(__name__)
@@ -150,6 +149,9 @@ def teacher_dashboard():
 
 
 def _run_face_analysis(subject_id, subject_name):
+    # Heavy ML libraries (dlib, scikit-learn) load only when needed.
+    from src.pipelines.face_pipeline import predict_attendance
+
     all_detected_ids = {}
     total_faces = 0
 

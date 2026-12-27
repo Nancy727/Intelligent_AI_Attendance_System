@@ -2,10 +2,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from src.components.dialog_auto_enroll import auto_enroll_dialog
 from src.screens.home_screen import home_screen
-from src.screens.student_screen import student_screen
-from src.screens.teacher_screen import teacher_screen
 from src.utils.logging_config import setup_logging
 
 LOGO_PATH = Path(__file__).resolve().parent / "assets" / "Screenshot 2026-05-15 152619.png"
@@ -24,10 +21,15 @@ def main():
     if "login_type" not in st.session_state:
         st.session_state["login_type"] = None
 
+    # Portal screens load on demand so the home page starts fast.
     portal = st.session_state["login_type"]
     if portal == "teacher":
+        from src.screens.teacher_screen import teacher_screen
+
         teacher_screen()
     elif portal == "student":
+        from src.screens.student_screen import student_screen
+
         student_screen()
     else:
         home_screen()
@@ -44,6 +46,8 @@ def main():
             and st.session_state.get("user_role") == "student"
             and st.session_state.get("student_data")
         ):
+            from src.components.dialog_auto_enroll import auto_enroll_dialog
+
             auto_enroll_dialog(join_code)
 
 

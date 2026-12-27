@@ -18,8 +18,6 @@ from src.database.db import (
     get_student_subjects,
     unenroll_student_to_subject,
 )
-from src.pipelines.face_pipeline import get_face_embeddings, predict_attendance, train_classifier
-from src.pipelines.voice_pipeline import get_voice_embedding
 from src.ui.base_layout import style_background_dashboard, style_base_layout
 
 
@@ -239,6 +237,9 @@ def student_screen():
 
         if img is not None:
             with st.spinner("AI is scanning your face..."):
+                # Heavy ML libraries (dlib, scikit-learn) load only when needed.
+                from src.pipelines.face_pipeline import predict_attendance
+
                 detected, all_ids, num_faces = predict_attendance(img)
 
             if num_faces == 0:
@@ -299,6 +300,8 @@ def student_screen():
                     st.warning("Please enter your full name (at least 2 characters).")
                 else:
                     with st.spinner("Creating your profile..."):
+                        from src.pipelines.face_pipeline import get_face_embeddings
+
                         try:
                             img = np.array(Image.open(photo_source).convert("RGB"))
                             encodings = get_face_embeddings(img)
@@ -313,6 +316,8 @@ def student_screen():
                             face_emb = encodings[0].tolist()
                             voice_emb = None
                             if audio_data is not None:
+                                from src.pipelines.voice_pipeline import get_voice_embedding
+
                                 voice_emb = get_voice_embedding(audio_data.getvalue())
                                 if voice_emb is None:
                                     st.warning(
@@ -328,6 +333,8 @@ def student_screen():
                                 st.error(str(exc))
                             else:
                                 if response_data:
+                                    from src.pipelines.face_pipeline import train_classifier
+
                                     train_classifier()
                                     st.session_state.is_logged_in = True
                                     st.session_state.user_role = "student"
