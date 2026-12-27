@@ -2,6 +2,8 @@ import pandas as pd
 import streamlit as st
 
 from src.components.dialog_attendance_results import show_attendance_result
+from src.components.stepper import render_stepper
+from src.components.waveform import render_waveform
 from src.database.db import DatabaseError, get_enrolled_students, utc_now_iso
 
 
@@ -17,7 +19,11 @@ def voice_attendance_dialog(selected_subject_id, subject_name=None):
         st.session_state.pop("voice_attendance_results", None)
         st.session_state["voice_attendance_subject"] = selected_subject_id
 
+    render_stepper(active=1)
     audio_data = st.audio_input("Record classroom audio", key="voice_attendance_audio")
+    render_waveform(active=audio_data is not None)
+    if audio_data is None:
+        st.caption("The waveform starts moving when a recording is ready to analyze.")
 
     if st.button(
         "Analyze Audio",

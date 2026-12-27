@@ -1,12 +1,18 @@
+from datetime import datetime, timezone
+
 import numpy as np
 import pandas as pd
 import streamlit as st
 from PIL import Image
 
+from src.components.confidence import confidence_ring
 from src.components.dialog_enroll import enroll_dialog
+from src.components.empty_state import empty_state
 from src.components.footer import footer_dashboard
 from src.components.header import header_dashboard
-from src.components.sidebar import logout, render_sidebar
+from src.components.hud import render_hud
+from src.components.sidebar import fill_sidebar_stats, logout, render_sidebar
+from src.components.stepper import render_stepper
 from src.components.subject_card import subject_card
 from src.database.db import (
     DatabaseError,
@@ -18,7 +24,7 @@ from src.database.db import (
     get_student_subjects,
     unenroll_student_to_subject,
 )
-from src.ui.base_layout import style_background_dashboard, style_base_layout
+from src.ui.styles import show_confidence_scores, style_background_dashboard, style_base_layout
 
 
 def render_subject_skeletons(count=4):
@@ -44,9 +50,41 @@ def render_subject_skeletons(count=4):
             )
 
 
+def _student_sidebar_stats(logs):
+    present = [log for log in logs if log.get("is_present")]
+    today = datetime.now(timezone.utc).date()
+    days = set()
+    present_today = 0
+    last_verified = None
+    for log in present:
+        ts = log.get("recorded_at")
+        try:
+            parsed = datetime.fromisoformat(str(ts).replace("Z", "+00:00")) if ts else None
+        except ValueError:
+            parsed = None
+        if parsed is None:
+            continue
+        days.add(parsed.date())
+        if parsed.date() == today:
+            present_today += 1
+        if last_verified is None or parsed > last_verified:
+            last_verified = parsed
+
+    streak = 0
+    if days:
+        cursor = today if today in days else today.fromordinal(today.toordinal() - 1)
+        while cursor in days:
+            streak += 1
+            cursor = cursor.fromordinal(cursor.toordinal() - 1)
+
+    last_text = last_verified.strftime("%d %b, %I:%M %p UTC") if last_verified else None
+    return present_today, streak, last_text
+
+
 def student_dashboard():
     student_data = st.session_state.student_data
     student_id = student_data["student_id"]
+    render_hud()
 
     with st.container(border=True):
         c1, c2 = st.columns([2, 1], vertical_alignment="center", gap="large")
@@ -72,6 +110,7 @@ def student_dashboard():
         return
 
     loading_placeholder.empty()
+    fill_sidebar_stats(*_student_sidebar_stats(logs))
 
     total_subjects = len(subjects)
     total_classes = len(logs)
@@ -118,9 +157,10 @@ def student_dashboard():
                 enroll_dialog()
 
     if not subjects:
-        st.info(
-            "You are not enrolled in any subject yet. Ask your teacher for the subject "
-            "code and use 'Enroll in Subject'."
+        empty_state(
+            "No subjects yet",
+            "Ask your teacher for the subject code, then use Enroll in Subject to join.",
+            icon="📚",
         )
     else:
         cols = st.columns(2)
@@ -219,14 +259,16 @@ def student_screen():
                 st.session_state["login_type"] = None
                 st.rerun()
 
+    render_hud(camera_active=False)
     st.header("Login using FaceID", text_alignment="center")
     st.caption(
         "Allow camera access in your browser when asked. Look straight at the camera "
         "in good lighting. If your face is new, you can register a profile below."
     )
+    render_stepper(active=0)
 
     show_registration = False
-    photo_source = st.camera_input("Position your face in the center")
+    photo_source = st.camera_input("Position your face in the center", key="student_face_cam")
 
     if photo_source:
         img = None
@@ -235,12 +277,13 @@ def student_screen():
         except Exception:
             st.error("Could not read the captured image. Please try again.")
 
+        face_confidence = 0.0
         if img is not None:
             with st.spinner("AI is scanning your face..."):
                 # Heavy ML libraries (dlib, scikit-learn) load only when needed.
-                from src.pipelines.face_pipeline import predict_attendance
+                from src.pipelines.face_pipeline import predict_attendance_scored
 
-                detected, all_ids, num_faces = predict_attendance(img)
+                detected, all_ids, num_faces = predict_attendance_scored(img)
 
             if num_faces == 0:
                 st.warning(
@@ -250,6 +293,9 @@ def student_screen():
                 st.warning("Multiple faces found. Make sure only you are in the camera frame.")
             elif detected:
                 student_id = list(detected.keys())[0]
+                face_confidence = float(detected.get(student_id, 0.0))
+                if show_confidence_scores():
+                    confidence_ring("Face Match Confidence", face_confidence)
                 try:
                     student = get_student_by_id(student_id)
                 except DatabaseError:

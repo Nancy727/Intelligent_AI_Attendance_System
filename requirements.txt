@@ -2,6 +2,7 @@ streamlit==1.57.0
 # Utilities
 numpy==2.4.6
 pandas==3.0.3
+plotly==7.3.0
 
 # Face recognition (dlib-bin ships manylinux wheels; models come from face_recognition_models)
 scikit-learn==1.8.0

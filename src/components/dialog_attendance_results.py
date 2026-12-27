@@ -1,6 +1,9 @@
 import streamlit as st
 
+from src.components.confidence import badge, confidence_bar
+from src.components.stepper import render_stepper
 from src.database.db import DatabaseError, create_attendance
+from src.ui.styles import show_confidence_scores
 
 
 def _clear_pending_attendance() -> None:
@@ -14,7 +17,37 @@ def _clear_pending_attendance() -> None:
         st.session_state.pop(key, None)
 
 
+def _render_confidence(df) -> None:
+    if not show_confidence_scores() or df is None or df.empty:
+        return
+    with st.container(border=True):
+        st.markdown("**Match confidence**")
+        shown = 0
+        if "Face Match %" in df.columns:
+            rows = df[df["Face Match %"].astype(str).str.rstrip("%").str.replace("-", "", regex=False) != ""]
+            for _, row in rows.head(4).iterrows():
+                raw = str(row["Face Match %"]).replace("%", "").strip()
+                try:
+                    value = float(raw)
+                except ValueError:
+                    continue
+                confidence_bar(f"Face · {row['Name']}", value, detail=f"{value:.0f}% · Face ✓")
+                shown += 1
+        if "Match Score" in df.columns:
+            rows = df[df["Match Score"].astype(str) != "-"]
+            for _, row in rows.head(4).iterrows():
+                try:
+                    value = float(row["Match Score"]) * 100.0
+                except (TypeError, ValueError):
+                    continue
+                confidence_bar(f"Voice · {row['Name']}", value, detail=f"{value:.0f}% · Voice ✓")
+                shown += 1
+        if not shown:
+            st.caption("No match scores for this session.")
+
+
 def show_attendance_result(df, logs, subject_name=None):
+    render_stepper(active=2)
     st.write("Please review attendance before confirming.")
     if subject_name:
         st.caption(f"Subject: {subject_name}")
@@ -26,7 +59,14 @@ def show_attendance_result(df, logs, subject_name=None):
         c1.metric("Students", total)
         c2.metric("Present", present)
         c3.metric("Absent", total - present)
+        st.markdown(
+            f"<div style='margin:.25rem 0 .5rem;'>"
+            f"{badge(f'Present ✓  {present}')} {badge(f'Absent ✗  {total - present}', ok=False)}"
+            "</div>",
+            unsafe_allow_html=True,
+        )
         st.dataframe(df, hide_index=True, width="stretch", height=320)
+        _render_confidence(df)
     else:
         st.info("No attendance rows to review.")
 
@@ -55,9 +95,13 @@ def show_attendance_result(df, logs, subject_name=None):
                 return
 
             if saved:
-                st.toast(f"Attendance saved for {len(saved)} student(s)")
+                st.session_state["attendance_saved_banner"] = (
+                    f"Attendance logged for {len(saved)} student(s)"
+                )
             else:
-                st.info("This attendance session was already saved. No duplicates were added.")
+                st.session_state["attendance_saved_banner"] = (
+                    "This attendance session was already saved"
+                )
             _clear_pending_attendance()
             st.rerun()
 

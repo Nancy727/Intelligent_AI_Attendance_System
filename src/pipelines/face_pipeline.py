@@ -211,3 +211,41 @@ def predict_attendance(class_image_np):
         time.perf_counter() - started,
     )
     return detected_student, all_students, len(encodings)
+
+
+def predict_attendance_scored(class_image_np):
+    """Same matching as ``predict_attendance``, with a confidence score per match.
+
+    Returns ``(detected_scores, all_student_ids, num_faces_detected)`` where
+    ``detected_scores`` maps matched student_id -> confidence percent based on
+    the real embedding distance (0.0 at the match threshold, 100.0 at distance 0).
+    """
+    started = time.perf_counter()
+    encodings = get_face_embeddings(class_image_np)
+    detected_scores = {}
+
+    model_data = get_trained_model()
+    if not model_data or not encodings:
+        logger.info(
+            "Face inference: %d face(s), 0 matched, %.2fs",
+            len(encodings),
+            time.perf_counter() - started,
+        )
+        return detected_scores, [], len(encodings)
+
+    all_students = list(model_data["classes"])
+    for encoding in encodings:
+        student_id, distance = _match_face(encoding, model_data)
+        if student_id is not None and distance is not None:
+            confidence = max(0.0, 1.0 - (float(distance) / RESEMBLANCE_THRESHOLD)) * 100.0
+            detected_scores[student_id] = max(
+                confidence, detected_scores.get(student_id, 0.0)
+            )
+
+    logger.info(
+        "Face inference: %d face(s), %d matched, %.2fs",
+        len(encodings),
+        len(detected_scores),
+        time.perf_counter() - started,
+    )
+    return detected_scores, all_students, len(encodings)

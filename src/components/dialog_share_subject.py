@@ -5,6 +5,8 @@ from urllib.parse import quote
 import segno
 import streamlit as st
 
+from src.ui.assets import data_uri_for_bytes
+
 
 def _app_base_url() -> str:
     """Resolve the public base URL for join links.
@@ -49,4 +51,10 @@ def share_subject_dialog(subject_name, subject_code):
 
     with col2:
         st.markdown("### Scan to Join")
-        st.image(out.getvalue(), caption="QR code for class joining")
+        qr_uri = data_uri_for_bytes(out.getvalue())
+        st.markdown(
+            f"<img src='{qr_uri}' alt='QR code for class joining' "
+            "style='display:block; max-width:100%;'/>",
+            unsafe_allow_html=True,
+        )
+        st.caption("QR code for class joining")

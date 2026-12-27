@@ -71,3 +71,25 @@ def test_sidebar_navigation_returns_home(app):
     _button(app, "sidebar_home").click().run()
     assert not app.exception
     assert _button(app, "home_student")
+
+
+def _style_html(at):
+    return "\n".join(str(md.value) for md in at.markdown)
+
+
+def test_compact_mode_toggle_changes_page_styles(app):
+    assert "padding-top: 0.75rem" not in _style_html(app)
+    app.toggle(key="pref_compact").set_value(True).run()
+    assert not app.exception
+    assert "padding-top: 0.75rem" in _style_html(app)
+    app.toggle(key="pref_compact").set_value(False).run()
+    assert "padding-top: 0.75rem" not in _style_html(app)
+
+
+def test_animations_toggle_changes_page_styles(app):
+    assert "animation: none" not in _style_html(app)
+    app.toggle(key="pref_animations").set_value(False).run()
+    assert not app.exception
+    assert "animation: none" in _style_html(app)
+    app.toggle(key="pref_animations").set_value(True).run()
+    assert "animation: none" not in _style_html(app)
